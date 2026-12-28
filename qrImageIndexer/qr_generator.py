@@ -6,6 +6,7 @@ from PIL import Image
 from typing import Dict, List, Tuple
 from os import path
 from csv import reader
+from zipfile import BadZipFile
 
 def build_qr(data : str) -> Image.Image:
     """
@@ -21,6 +22,53 @@ def build_qr(data : str) -> Image.Image:
     qr.add_data(data)
     qr.make(fit=True)
     return qr.make_image(fill_color='black', back_color='white')
+
+
+def load_input_file(filename: str) -> List[List[str]]:
+    """Read a folder outline from a CSV, an Excel workbook or indented text."""
+    extension = path.splitext(filename)[1].lower()
+    if extension == '.csv':
+        with open(filename, encoding='utf-8-sig', newline='') as source:
+            return _outline_rows(reader(source))
+    if extension == '.xlsx':
+        try:
+            from openpyxl import load_workbook
+        except ImportError as exc:
+            raise ImportError('For XLSX input, run pip install "qrImageIndexer[xlsx]"') from exc
+
+        try:
+            workbook = load_workbook(filename, read_only=True, data_only=True)
+        except BadZipFile as exc:
+            raise ValueError('Invalid XLSX file') from exc
+        try:
+            if not workbook.worksheets:
+                raise ValueError('No worksheet found in XLSX file')
+            return _outline_rows(workbook.worksheets[0].values)
+        finally:
+            workbook.close()
+    return load_text_file(filename)
+
+
+def _outline_rows(rows) -> List[List[str]]:
+    """Convert one label per row to the same leading blanks as indented text."""
+    outline = []
+    max_depth = 0
+    for number, row in enumerate(rows, start=1):
+        labels = [(i, str(value)) for i, value in enumerate(row)
+                  if value is not None and str(value).strip()]
+        if not labels:
+            continue
+        if len(labels) != 1:
+            raise ValueError(f'Expected one folder name on row {number}')
+        depth, label = labels[0]
+        if depth > max_depth:
+            raise ValueError(f'Missing parent folder for row {number}')
+        outline.append([''] * depth + [label])
+        max_depth = depth + 1
+    if not outline:
+        raise ValueError('No folder names found')
+    return outline
+
 
 def load_text_file(path : str) -> List[List[str]]:
     """
