@@ -75,12 +75,12 @@ To use the tool run the command:
 
 Command line useage is as per below:
 ```
-usage: qrImageIndexer [-h] [-g INPUT_TEXT_FILE OUTPUT_PDF | -s INPUT_DIR OUTPUT_DIR] [--pdf-type SORT_TYPE] [-q] [-r] [-p STRING_PREFIX] [-v]
+usage: qrImageIndexer [-h] [-g INPUT_FILE OUTPUT_PDF | -s INPUT_DIR OUTPUT_DIR] [--pdf-type SORT_TYPE] [-q] [-r] [-p STRING_PREFIX] [-v]
 
 options:
   -h, --help            show this help message and exit
-  -g INPUT_TEXT_FILE OUTPUT_PDF, --generate-pdf INPUT_TEXT_FILE OUTPUT_PDF
-                        Generate a PDF of QR codes from a given text file. Specify
+  -g INPUT_FILE OUTPUT_PDF, --generate-pdf INPUT_FILE OUTPUT_PDF
+                        Generate a PDF of QR codes from a text, CSV or XLSX file.
   -s INPUT_DIR OUTPUT_DIR, --sort-photos INPUT_DIR OUTPUT_DIR
                         Sort photos based on QR codes found in photos. Once a QR code is found all photos will be sorted into the directory indicated by the code until subsequent codes found
   --pdf-type SORT_TYPE  Type of PDF to generate. Either linearly sorted or sorted to enable easy slicing of the printed pages. Accepts "linear" or "sliceable". Linear will sort down page, sliceable will sort "through" the page.
@@ -96,7 +96,7 @@ options:
 ### General usage
 ---
 
-In general usage the user will generate QR codes from a text file. These QR codes will then be used as index cards while taking photos. Any photos
+Generate QR codes from a folder outline. These QR codes will then be used as index cards while taking photos. Any photos
 which appear subsequent to a QR code but before the next QR code will be sorted into a folder. Any photos which appear before a QR code will be sorted
  into a specific folder of their own.
 
@@ -111,9 +111,7 @@ and stacked for use in-order.
 #### File Format
 ---
 
-Expected input file format is as a tab indented list. Each level of indentation is considered a child tested below the preceeding level. When photos are sorted
-these nested elements will form the file paths. **Additional file formats could easily be added
-and may be a good first issue for anyone who wishes to contribute.** An example input file is shown below:
+For a text file, use a tab or four spaces per level. Each level becomes a subfolder when photos are sorted.
 
 ```
 Line 1
@@ -129,6 +127,20 @@ Line 6
 
 In this case photos under `Line 1 1st indent item 1` would appear in the directory `Line 1/Line 1 1st indent item 1/` and photos under `Line 1 2nd
 indent` will appear in the directory `Line 1/Line 1 1st indent item 1/Line 1 2nd indent/`.
+
+For a UTF-8 `.csv` or `.xlsx` file, enter one folder name per row without a header.
+Put top-level folders in column A, their children in B, and so on. Leave the other cells empty.
+Blank rows are ignored. For example, save this as `rooms.csv` and run `python -m qrImageIndexer -g rooms.csv rooms.pdf`:
+
+```csv
+Room
+,"Desk, left"
+,,001
+,Window
+```
+
+For Excel support, run `pip install "qrImageIndexer[xlsx]"`. The first worksheet is read using saved values.
+Use text cells for codes such as `001` to preserve leading zeros. Formulas without cached results appear empty.
 
 Generally it is recommended that folder structure be used to sort and plan photo capture logically. E.g. level 1 of the
 structure may be particular rooms, level 2 may be objects in the room and level 3 may be specifics about the object.

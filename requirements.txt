@@ -7,3 +7,4 @@ opencv-python
 PyPDF2
 pytest
 pytest-mock
+openpyxl  # Exercise optional XLSX input in the test suite

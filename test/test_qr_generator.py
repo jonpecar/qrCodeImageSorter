@@ -1,6 +1,9 @@
 # Will not test qr generator code as it is effectively tested
 # where it is used in the sorter tests.
 import pathlib
+import sys
+
+import pytest
 from qrImageIndexer import qr_generator
 from os import path
 from PIL import ImageChops
@@ -158,6 +161,55 @@ def test_load_text_file_spaces(tmp_path : pathlib.Path):
     loaded_data = qr_generator.load_text_file(demo_file.as_posix())
     assert demo_tsv_expected_data() == loaded_data
 
+
+def test_input_file_csv(tmp_path):
+    source = tmp_path / 'outline.CSV'
+    source.write_text('Room,,\n,"Desk, left",\n,,\n,,001\n,Four    spaces,\n', encoding='utf-8-sig')
+    rows = qr_generator.load_input_file(source)
+    assert rows == [['Room'], ['', 'Desk, left'], ['', '', '001'], ['', 'Four    spaces']]
+    tree = qr_generator.unpack_data(rows, False)
+    assert tree['Room'][0]['Desk, left'][0]['001'][1] == path.join('Room', 'Desk, left', '001', '')
+
+
+def test_input_file_text(tmp_path):
+    source = tmp_path / 'outline.txt'
+    build_demo_tsv_four_spaces(source)
+    assert qr_generator.load_input_file(source) == demo_tsv_expected_data()
+
+
+@pytest.mark.parametrize('content', [',,\n', 'Room,Desk\n', ',Desk\n', 'Room\n,,Drawer\n'])
+def test_input_file_invalid_outline(tmp_path, content):
+    source = tmp_path / 'outline.csv'
+    source.write_text(content)
+    with pytest.raises(ValueError):
+        qr_generator.load_input_file(source)
+
+
+def test_input_file_xlsx(tmp_path):
+    openpyxl = pytest.importorskip('openpyxl')
+    source = tmp_path / 'outline.xlsx'
+    workbook = openpyxl.Workbook()
+    workbook.active.append(['Room'])
+    workbook.active.append([None, 'Desk'])
+    workbook.active.append([None, None, 0])
+    workbook.create_sheet().append(['Other'])
+    workbook.save(source)
+    workbook.close()
+    assert qr_generator.load_input_file(source) == [['Room'], ['', 'Desk'], ['', '', '0']]
+
+
+def test_input_file_invalid_xlsx(tmp_path):
+    pytest.importorskip('openpyxl')
+    source = tmp_path / 'outline.xlsx'
+    source.write_bytes(b'not a workbook')
+    with pytest.raises(ValueError, match='Invalid XLSX'):
+        qr_generator.load_input_file(source)
+
+
+def test_input_file_without_openpyxl(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, 'openpyxl', None)
+    with pytest.raises(ImportError, match='qrImageIndexer.*xlsx'):
+        qr_generator.load_input_file(tmp_path / 'outline.xlsx')
 
 
 def test_count_leading_indent():

@@ -1,15 +1,23 @@
-from qrImageIndexer.qr_generator import load_text_file, print_struct_outline, unpack_data, generate_qr_code_structure
+from qrImageIndexer.qr_generator import load_input_file
 from qrImageIndexer.generate_qr_wrapper import generate_qr_pdf
 from qrImageIndexer.photo_sorter import sort_directory
 from qrImageIndexer.write_pdf_fpf2 import build_pdf_report
 
 import argparse
 
+
+def _load_outline(parser, filename):
+    try:
+        return load_input_file(filename)
+    except (ImportError, ValueError) as exc:
+        parser.error(str(exc))
+
+
 def main():
     parser = argparse.ArgumentParser()
     mutual_exclusive = parser.add_mutually_exclusive_group()
-    mutual_exclusive.add_argument('-g', '--generate-pdf', help='Generate a PDF of QR codes from a given text file. Specify ',
-            nargs=2, metavar=('INPUT_TEXT_FILE','OUTPUT_PDF'))
+    mutual_exclusive.add_argument('-g', '--generate-pdf', help='Generate a PDF of QR codes from a text, CSV or XLSX file.',
+                                 nargs=2, metavar=('INPUT_FILE', 'OUTPUT_PDF'))
     mutual_exclusive.add_argument('-s', '--sort-photos', help='Sort photos based on QR codes found in photos. Once a QR code is found all photos will be sorted into the directory indicated by the code until subsequent codes found',
             nargs=2, metavar=('INPUT_DIR', 'OUTPUT_DIR'))
     parser.add_argument('--pdf-type', help='Type of PDF to generate. Either linearly sorted or sorted to enable easy slicing of the printed pages. Accepts "linear" or "sliceable". Linear will sort down page, sliceable will sort "through" the page.',
@@ -49,10 +57,10 @@ def main():
         if args.pdf_type:
             sliceable = args.pdf_type[0] == 'sliceable'
 
-        text_data = load_text_file(input)
+        text_data = _load_outline(parser, input)
         
         if verbose:
-            print('Loaded text file: ' + input)
+            print('Loaded input file: ' + input)
             print('')
             print('Read lines: ')
             print(text_data)
